@@ -1640,6 +1640,37 @@ class GPXTests(mod_unittest.TestCase):
         self.assertTrue(abs(3000./(80*60) - gpx.tracks[0].segments[0].points[2].speed) < 0.01) # type: ignore
         self.assertTrue(abs(4000./(40*60) - gpx.tracks[0].segments[0].points[3].speed) < 0.01) # type: ignore
 
+    def test_add_missing_speeds_with_stationary_intervals(self) -> None:
+        start = mod_datetime.datetime(2026, 1, 1)
+        cases = (
+            ((0.0, 0.0, 0.001), 3.71),
+            ((0.001, 0.0, 0.0), 3.71),
+            ((0.0, 0.0, 0.0), 0.0),
+        )
+        for longitudes, expected in cases:
+            with self.subTest(longitudes=longitudes):
+                points = [
+                    mod_gpx.GPXTrackPoint(
+                        0, longitude,
+                        time=start + mod_datetime.timedelta(seconds=seconds),
+                        speed=speed,
+                    )
+                    for longitude, seconds, speed in zip(
+                        longitudes, (0, 10, 30), (0, None, 0),
+                    )
+                ]
+                track = mod_gpx.GPXTrack()
+                track.segments.append(mod_gpx.GPXTrackSegment(points))
+                gpx = mod_gpx.GPX()
+                gpx.tracks.append(track)
+
+                gpx.add_missing_speeds()
+
+                actual = points[1].speed
+                if actual is None:
+                    self.fail('Expected a speed for the middle point')
+                self.assertAlmostEqual(actual, expected, delta=0.01)
+
     def test_add_missing_elevations(self) -> None:
         gpx = mod_gpx.GPX()
         gpx.tracks.append(mod_gpx.GPXTrack())
