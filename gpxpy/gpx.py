@@ -2588,7 +2588,8 @@ class GPX:
             for i, point in enumerate(interval):
                 time_left, dist_left = times_dists[i]
                 time_right, dist_right = times_dists[i+1]
-                if time_left and time_right and dist_left and dist_right:
+                if (time_left and time_right
+                        and dist_left is not None and dist_right is not None):
                     point.speed = (dist_left + dist_right) / (time_left + time_right)
 
         self.add_missing_data(get_data_function=lambda point: point.speed,
