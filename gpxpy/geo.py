@@ -92,6 +92,17 @@ def get_course(latitude_1: float, longitude_1: float, latitude_2: float, longitu
 
         y = d_lon
 
+        if latitude_1 == latitude_2 and abs(latitude_1) >= 90:
+            return 0.0
+        if latitude_1 <= -90:
+            return 0.0
+        if latitude_2 <= -90:
+            return 180.0
+        if latitude_1 >= 90:
+            return 180.0
+        if latitude_2 >= 90:
+            return 0.0
+
         delta = mod_math.pi/4
         x = mod_math.log(mod_math.tan(delta + 0.5*lat2)
                          / mod_math.tan(delta + 0.5*lat1))
