@@ -1091,6 +1091,16 @@ class GPXTests(mod_unittest.TestCase):
         self.assertAlmostEqual(mod_geo.get_course(pts[0][0], pts[0][1], pts[2][0], pts[2][1],  # type: ignore
                                                   loxodromic=False), 11.2136, 3)
 
+    def test_get_course_poles(self) -> None:
+        self.assertEqual(mod_geo.get_course(-90.0, 0.0, 0.0, 0.0, loxodromic=True), 0.0)
+        self.assertEqual(mod_geo.get_course(0.0, 0.0, -90.0, 0.0, loxodromic=True), 180.0)
+        self.assertEqual(mod_geo.get_course(-90.0, 0.0, -90.0, 45.0, loxodromic=True), 0.0)
+        self.assertEqual(mod_geo.get_course(-90.0, 0.0, 90.0, 0.0, loxodromic=True), 0.0)
+        self.assertEqual(mod_geo.get_course(90.0, 0.0, -90.0, 0.0, loxodromic=True), 180.0)
+        self.assertEqual(mod_geo.get_course(90.0, 0.0, 0.0, 90.0, loxodromic=True), 180.0)
+        self.assertEqual(mod_geo.get_course(0.0, 0.0, 90.0, 90.0, loxodromic=True), 0.0)
+        self.assertEqual(mod_geo.get_course(90.0, 0.0, 90.0, 45.0, loxodromic=True), 0.0)
+
     def test_name_comment_and_symbol(self) -> None:
         gpx = mod_gpx.GPX()
         track = mod_gpx.GPXTrack()
