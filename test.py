@@ -3739,6 +3739,42 @@ class GPXTests(mod_unittest.TestCase):
         self.assertEqual(35, gpx.tracks[0].segments[0].points[0].latitude)
         self.assertEqual(-5.832745, gpx.tracks[0].segments[0].points[0].longitude)
 
+    def test_split_and_join_compact_xml(self) -> None:
+        # Compact XML (no whitespace text nodes between adjacent elements)
+        # used to trigger a skip-every-other bug: split_gpxs()/join_gpxs()
+        # removed children while iterating the live childNodes NodeList.
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx>'
+            '<trk><name>A</name></trk>'
+            '<trk><name>B</name></trk>'
+            '<trk><name>C</name></trk>'
+            '</gpx>'
+        )
+        parts = list(mod_gpxxml.split_gpxs(xml))
+        self.assertEqual(3, len(parts))
+        # Each output must contain exactly one track.
+        for part in parts:
+            self.assertEqual(1, len(mod_gpxpy.parse(part).tracks))
+        names = [mod_gpxpy.parse(part).tracks[0].name for part in parts]
+        self.assertEqual(['A', 'B', 'C'], names)
+
+        # join must preserve every element from compact documents and keep
+        # per-type ordering.
+        xml_1 = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx><wpt lat="1" lon="1"><name>a1</name></wpt>'
+            '<wpt lat="2" lon="2"><name>a2</name></wpt></gpx>'
+        )
+        xml_2 = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx><wpt lat="3" lon="3"><name>b1</name></wpt>'
+            '<wpt lat="4" lon="4"><name>b2</name></wpt></gpx>'
+        )
+        joined = mod_gpxpy.parse(mod_gpxxml.join_gpxs([xml_1, xml_2]))
+        self.assertEqual(['a1', 'a2', 'b1', 'b2'],
+                         [wpt.name for wpt in joined.waypoints])
+
     def test_large_float_values(self) -> None:
         gpx = mod_gpx.GPX()
         waypoint_orig = mod_gpx.GPXWaypoint(
