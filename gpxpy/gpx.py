@@ -1294,9 +1294,13 @@ class GPXTrackSegment:
                     SMOOTHING_RATIO[1] * latitudes[i] + \
                     SMOOTHING_RATIO[2] * latitudes[i + 1]
                 old_longitude = self.points[i].longitude
-                new_longitude = SMOOTHING_RATIO[0] * longitudes[i - 1] + \
+                # take neighbours on the same side of the 180th meridian
+                prev_longitude = longitudes[i] + (longitudes[i - 1] - longitudes[i] + 180) % 360 - 180
+                next_longitude = longitudes[i] + (longitudes[i + 1] - longitudes[i] + 180) % 360 - 180
+                new_longitude = SMOOTHING_RATIO[0] * prev_longitude + \
                     SMOOTHING_RATIO[1] * longitudes[i] + \
-                    SMOOTHING_RATIO[2] * longitudes[i + 1]
+                    SMOOTHING_RATIO[2] * next_longitude
+                new_longitude = (new_longitude + 180) % 360 - 180
 
                 if not remove_extremes:
                     self.points[i].latitude = new_latitude
