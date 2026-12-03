@@ -733,6 +733,20 @@ class GPXTests(mod_unittest.TestCase):
         self.assertEqual(loc1.distance_2d(loc2),
                          mod_geo.haversine_distance(loc1.latitude, loc1.longitude, loc2.latitude, loc2.longitude))
 
+    def test_horizontal_smooth_across_antimeridian(self) -> None:
+        # the same track, once across the 180th meridian and once around 10E
+        segment = mod_gpx.GPXTrackSegment()
+        shifted = mod_gpx.GPXTrackSegment()
+        for longitude in [179.96, 179.98, -179.99, -179.97, -179.95]:
+            segment.points.append(mod_gpx.GPXTrackPoint(10.0, longitude))
+            shifted.points.append(mod_gpx.GPXTrackPoint(10.0, (longitude + 10) % 360))
+
+        segment.smooth(vertical=False, horizontal=True)
+        shifted.smooth(vertical=False, horizontal=True)
+
+        for point, shifted_point in zip(segment.points, shifted.points):
+            self.assertAlmostEqual(point.longitude % 360, (shifted_point.longitude - 10) % 360)
+
     def test_horizontal_smooth_remove_extremes(self) -> None:
         with open('test_files/track-with-extremes.gpx') as f:
 
