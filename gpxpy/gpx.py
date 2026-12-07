@@ -864,6 +864,9 @@ class GPXTrackSegment:
         stopped_speed_threshold : float
             speeds (km/h) below this threshold are treated as if having no
             movement. Default is 1 km/h.
+        raw : bool
+            Use the maximum observed speed, including intervals classified
+            as stopped. Time and distance classification is unchanged.
 
         Returns
         ----------
@@ -882,10 +885,7 @@ class GPXTrackSegment:
         if not stopped_speed_threshold:
             stopped_speed_threshold = DEFAULT_STOPPED_SPEED_THRESHOLD
 
-        if raw:
-            speed_extreemes_percentiles=0
-            ignore_nonstandard_distances=False
-
+        max_speed = 0.0
         moving_time = 0.
         stopped_time = 0.
 
@@ -919,14 +919,18 @@ class GPXTrackSegment:
                         else:
                             moving_time += seconds
                             moving_distance += distance
-                        if moving_time:
+                        if raw:
+                            max_speed = max(max_speed, distance / seconds)
+                        elif moving_time:
                             speeds_and_distances.append((distance / seconds, distance, ))
 
-        max_speed = None
         if speeds_and_distances:
-            max_speed = mod_geo.calculate_max_speed(speeds_and_distances, speed_extreemes_percentiles, ignore_nonstandard_distances)
+            max_speed = mod_geo.calculate_max_speed(
+                speeds_and_distances, speed_extreemes_percentiles,
+                ignore_nonstandard_distances) or 0.0
 
-        return MovingData(moving_time, stopped_time, moving_distance, stopped_distance, max_speed or 0.0)
+        return MovingData(moving_time, stopped_time, moving_distance,
+                          stopped_distance, max_speed)
 
     def get_time_bounds(self) -> TimeBounds:
         """

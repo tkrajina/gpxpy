@@ -978,6 +978,31 @@ class GPXTests(mod_unittest.TestCase):
             print("calculated=", max_speed)
             self.assertEqual(max_speed, raw_moving_data.max_speed)
 
+    def test_raw_max_speed_below_stopped_threshold(self) -> None:
+        """Include slow samples in the raw maximum and keep stopped time."""
+        start = mod_datetime.datetime(2020, 1, 1)
+        segment = mod_gpx.GPXTrackSegment([
+            mod_gpx.GPXTrackPoint(
+                0, lon, time=start + mod_datetime.timedelta(seconds=t))
+            for lon, t in [(0, 0), (0.00002, 10), (0.00003, 20)]
+        ])
+        track = mod_gpx.GPXTrack()
+        track.segments.append(segment)
+        gpx = mod_gpx.GPX()
+        gpx.tracks.append(track)
+        expected = segment.points[1].speed_between(segment.points[0])
+        assert expected is not None
+
+        for source in (segment, track, gpx):
+            with self.subTest(source=type(source).__name__):
+                raw = source.get_moving_data(raw=True)
+                assert raw is not None
+                self.assertAlmostEqual(raw.max_speed, expected)
+                self.assertEqual(raw.moving_time, 0)
+                self.assertEqual(raw.stopped_time, 20)
+                self.assertAlmostEqual(
+                    raw.stopped_distance, segment.length_2d())
+
     def test_dilutions(self) -> None:
         gpx = self.parse('track_with_dilution_errors.gpx')
         gpx2 = self.reparse(gpx)
