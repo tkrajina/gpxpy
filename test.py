@@ -698,6 +698,32 @@ class GPXTests(mod_unittest.TestCase):
         self.assertIsNone(location.distance_2d(None))
         self.assertIsNone(location.distance_3d(None))
 
+    def test_distance_across_antimeridian(self) -> None:
+        """Nearby points retain their elevation difference across the dateline."""
+        for latitude in (0., 45., -45.):
+            for longitude_1, longitude_2 in ((179.99999, -179.99999),
+                                           (-179.99999, 179.99999),
+                                           (180., -180.)):
+                with self.subTest(latitude=latitude, longitudes=(longitude_1, longitude_2)):
+                    location_1 = mod_geo.Location(latitude, longitude_1, 100)
+                    location_2 = mod_geo.Location(latitude, longitude_2, 200)
+                    longitude_diff = 0. if longitude_1 == 180. else 0.00002
+                    reference_1 = mod_geo.Location(latitude, 0, 100)
+                    reference_2 = mod_geo.Location(latitude, longitude_diff, 200)
+
+                    self.assertAlmostEqual(location_1.distance_2d(location_2),
+                                           reference_1.distance_2d(reference_2), delta=0.000001)
+                    self.assertAlmostEqual(location_1.distance_3d(location_2),
+                                           reference_1.distance_3d(reference_2), delta=0.000001)
+
+    def test_distant_points_across_antimeridian_use_haversine(self) -> None:
+        """Distant and explicitly spherical calculations still use haversine."""
+        expected = mod_geo.haversine_distance(0, 179, 0, -179)
+        self.assertEqual(mod_geo.distance(0, 179, 100, 0, -179, 200), expected)
+        expected = mod_geo.haversine_distance(0, 179.99999, 0, -179.99999)
+        self.assertEqual(mod_geo.distance(0, 179.99999, 100, 0, -179.99999, 200,
+                                         haversine=True), expected)
+
     def test_haversine_and_nonhaversine(self) -> None:
         haversine_dist = mod_geo.distance(0, 0, 0, 0.1, 0.1, 0, haversine=True)
         nonhaversine_dist = mod_geo.distance(0, 0, 0, 0.1, 0.1, 0, haversine=False)
