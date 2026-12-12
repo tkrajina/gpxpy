@@ -248,13 +248,18 @@ def distance(latitude_1: float, longitude_1: float, elevation_1: Optional[float]
     slower than the dummy distance algorithm (which is OK for most GPS tracks).
     """
 
+    longitude_delta = longitude_1 - longitude_2
+    if abs(longitude_delta) > 180:
+        # Nearby points can lie on opposite sides of the antimeridian.
+        longitude_delta = (longitude_delta + 180) % 360 - 180
+
     # If points too distant -- compute haversine distance:
-    if haversine or (abs(latitude_1 - latitude_2) > HAVERSINE_THRESHOLD or abs(longitude_1 - longitude_2) > HAVERSINE_THRESHOLD):
+    if haversine or (abs(latitude_1 - latitude_2) > HAVERSINE_THRESHOLD or abs(longitude_delta) > HAVERSINE_THRESHOLD):
         return haversine_distance(latitude_1, longitude_1, latitude_2, longitude_2)
 
     coef = mod_math.cos(mod_math.radians(latitude_1))
     x = latitude_1 - latitude_2
-    y = (longitude_1 - longitude_2) * coef
+    y = longitude_delta * coef
 
     distance_2d = mod_math.sqrt(x * x + y * y) * ONE_DEGREE
 
