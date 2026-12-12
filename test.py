@@ -1069,6 +1069,30 @@ class GPXTests(mod_unittest.TestCase):
         self.assertAlmostEqual(points_short[1].course_between(points_short[2], loxodromic=False), course_short_12, 3)  # type: ignore
         self.assertAlmostEqual(points_short[0].course_between(points_short[2], loxodromic=False), course_short_02, 3)  # type: ignore
 
+    def test_get_center(self) -> None:
+        track = mod_gpx.GPXTrack()
+        segment = mod_gpx.GPXTrackSegment()
+        track.segments.append(segment)
+        for longitude in (10.0, 10.2, 10.4):
+            segment.points.append(mod_gpx.GPXTrackPoint(45.0, longitude))
+        center = track.get_center()
+        assert center
+        self.assertAlmostEqual(center.latitude, 45.0)
+        self.assertAlmostEqual(center.longitude, 10.2)
+
+    def test_get_center_across_antimeridian(self) -> None:
+        track = mod_gpx.GPXTrack()
+        segment = mod_gpx.GPXTrackSegment()
+        track.segments.append(segment)
+        route = mod_gpx.GPXRoute()
+        for longitude in (179.8, 180.0, -179.8, -179.6):
+            segment.points.append(mod_gpx.GPXTrackPoint(-17.0, longitude))
+            route.points.append(mod_gpx.GPXRoutePoint(-17.0, longitude))
+        for center in (track.get_center(), route.get_center()):
+            assert center
+            self.assertAlmostEqual(center.latitude, -17.0)
+            self.assertAlmostEqual(center.longitude, -179.9)
+
     def test_get_course(self) -> None:
         pts = [[-73, -150], [43.5798, 35.71265], [85, 0.12345]]
 

@@ -436,22 +436,7 @@ class GPXRoute:
         if not self.points:
             return None
 
-        if not self.points:
-            return None
-
-        sum_lat = 0.
-        sum_lon = 0.
-        n = 0.
-
-        for point in self.points:
-            n += 1.
-            sum_lat += point.latitude
-            sum_lon += point.longitude
-
-        if not n:
-            return mod_geo.Location(0, 0)
-
-        return mod_geo.Location(latitude=sum_lat / n, longitude=sum_lon / n)
+        return mod_geo.get_center(self.points)
 
     def walk(self, only_points: bool=False) -> Iterator[Any]:
         """
@@ -1849,19 +1834,12 @@ class GPXTrack:
         """
         if not self.segments:
             return None
-        sum_lat: float = 0
-        sum_lon: float = 0
-        n = 0
-        for track_segment in self.segments:
-            for point in track_segment.points:
-                n += 1
-                sum_lat += point.latitude
-                sum_lon += point.longitude
 
-        if not n:
+        points = [point for track_segment in self.segments for point in track_segment.points]
+        if not points:
             return mod_geo.Location(0, 0)
 
-        return mod_geo.Location(latitude=sum_lat / n, longitude=sum_lon / n)
+        return mod_geo.get_center(points)
 
     def smooth(self, vertical: bool=True, horizontal: bool=False, remove_extremes: bool=False) -> None:
         """ See: GPXTrackSegment.smooth() """

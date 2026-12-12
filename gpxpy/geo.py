@@ -140,6 +140,37 @@ def length_3d(locations: List["Location"]=[]) -> float:
     return length(locations, True)
 
 
+def get_center(locations: Iterable["Location"]) -> Optional["Location"]:
+    """
+    Mean latitude and longitude of locations (elevation is not calculated).
+
+    Consecutive longitudes are unwrapped before averaging, so locations on both
+    sides of the 180th meridian are averaged along the shorter way around.
+    Returns None if there are no locations.
+    """
+    sum_lat: float = 0
+    sum_lon: float = 0
+    n = 0
+    previous_longitude: Optional[float] = None
+    for location in locations:
+        longitude = location.longitude
+        if previous_longitude is not None:
+            longitude += 360 * round((previous_longitude - longitude) / 360)
+        n += 1
+        sum_lat += location.latitude
+        sum_lon += longitude
+        previous_longitude = longitude
+
+    if not n:
+        return None
+
+    center_longitude = sum_lon / n
+    if not -180 <= center_longitude <= 180:
+        center_longitude = (center_longitude + 180) % 360 - 180
+
+    return Location(latitude=sum_lat / n, longitude=center_longitude)
+
+
 def calculate_max_speed(speeds_and_distances: List[Tuple[float, float]], extremes_percentile: float, ignore_nonstandard_distances: bool) -> Optional[float]:
     """
     Compute average distance and standard deviation for distance. Extremes
