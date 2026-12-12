@@ -3430,6 +3430,27 @@ class GPXTests(mod_unittest.TestCase):
         print("Reading Track Point Extension")
         self.assertTrue(elements_equal(gpx.tracks[0].segments[0].points[0].extensions[0], root))
 
+    def test_metadata_round_trip_with_only_extensions(self) -> None:
+        gpx = mod_gpx.GPX()
+        gpx.name = 'Track metadata'
+        gpx.nsmap['ext'] = 'urn:example'
+        extension = mod_etree.Element('{urn:example}note')
+        extension.text = 'Keep this'
+        gpx.metadata_extensions.append(extension)
+
+        parsed_gpx = mod_gpxpy.parse(gpx.to_xml('1.1'))
+        parsed_gpx.name = None
+        round_tripped = mod_gpxpy.parse(parsed_gpx.to_xml('1.1'))
+
+        self.assertIsNone(round_tripped.name)
+        self.assertEqual(len(round_tripped.metadata_extensions), 1)
+        self.assertTrue(elements_equal(round_tripped.metadata_extensions[0],
+                                       extension))
+        self.assertEqual(round_tripped.extensions, [])
+
+        round_tripped.metadata_extensions.clear()
+        self.assertNotIn('<metadata>', round_tripped.to_xml('1.1'))
+
     def test_no_10_extensions(self) -> None:
         namespace = '{gpx.py}'
         nsmap = {'ext' : namespace[1:-1]}
