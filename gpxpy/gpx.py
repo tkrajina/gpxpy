@@ -193,7 +193,21 @@ class GPXXMLSyntaxException(GPXException):
         self.__cause__ = original_exception
 
 
-class GPXWaypoint(mod_geo.Location):
+class _GPXPoint(mod_geo.Location):
+    __slots__ = ()
+    type_of_gpx_fix: Optional[str]
+
+    @property
+    def type_of_gps_fix(self) -> Optional[str]:
+        """GPS fix type, backed by the original type_of_gpx_fix field."""
+        return self.type_of_gpx_fix
+
+    @type_of_gps_fix.setter
+    def type_of_gps_fix(self, value: Optional[str]) -> None:
+        self.type_of_gpx_fix = value
+
+
+class GPXWaypoint(_GPXPoint):
     gpx_10_fields = GPX_10_POINT_FIELDS
     gpx_11_fields = GPX_11_POINT_FIELDS
 
@@ -274,7 +288,7 @@ class GPXWaypoint(mod_geo.Location):
         return max(self.horizontal_dilution, self.vertical_dilution, self.position_dilution)
 
 
-class GPXRoutePoint(mod_geo.Location):
+class GPXRoutePoint(_GPXPoint):
     gpx_10_fields = GPX_10_POINT_FIELDS
     gpx_11_fields = GPX_11_POINT_FIELDS
 
@@ -508,7 +522,7 @@ class GPXRoute:
         return f'GPXRoute({", ".join(parts)})'
 
 
-class GPXTrackPoint(mod_geo.Location):
+class GPXTrackPoint(_GPXPoint):
     gpx_10_fields = GPX_TRACK_POINT_FIELDS
     gpx_11_fields = GPX_11_POINT_FIELDS
 
