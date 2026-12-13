@@ -1847,6 +1847,22 @@ class GPXTests(mod_unittest.TestCase):
 
         gpx.simplify()
 
+    def test_simplify_long_colinear_track(self) -> None:
+        # A colinear (or float-noise colinear) stretch keeps the anchor next
+        # to the segment edge, so the split removes one point per level;
+        # the explicit stack must keep long tracks from blowing the
+        # recursion limit (issue #344)
+        gpx = mod_gpx.GPX()
+        gpx.tracks.append(mod_gpx.GPXTrack())
+        gpx.tracks[0].segments.append(mod_gpx.GPXTrackSegment())
+        gpx.tracks[0].segments[0].points = [
+            mod_gpx.GPXTrackPoint(latitude=0.001 * i, longitude=0.001 * i)
+            for i in range(5000)
+        ]
+        gpx.simplify(max_distance=0.001)
+
+        self.assertEqual(len(gpx.tracks[0].segments[0].points), 5000)
+
     def test_nan_elevation(self) -> None:
         xml = '<?xml version="1.0" encoding="UTF-8"?><gpx> <wpt lat="12" lon="13"> <ele>nan</ele></wpt> <rte> <rtept lat="12" lon="13"> <ele>nan</ele></rtept></rte> <trk> <name/> <desc/> <trkseg> <trkpt lat="12" lon="13"> <ele>nan</ele></trkpt></trkseg></trk></gpx>'
         gpx = mod_gpxpy.parse(xml)
