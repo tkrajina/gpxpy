@@ -324,39 +324,57 @@ def simplify_polyline(points: List["Location"], max_distance: Optional[float]) -
     if len(points) < 3:
         return points
 
-    begin, end = points[0], points[-1]
+    # Iterative Ramer-Douglas-Peucker: recursion on unbalanced splits (the
+    # anchor staying next to the segment edge on colinear or backtracking
+    # stretches) grows the call depth linearly with the point count and hits
+    # the recursion limit on tracks with a few thousand points, so the
+    # split work runs on an explicit stack instead.
+    keep = [False] * len(points)
+    keep[0] = keep[-1] = True
+    stack: List[Tuple[int, int]] = [(0, len(points) - 1)]
 
-    # Use a "normal" line just to detect the most distant point (not its real distance)
-    # this is because this is faster to compute than calling distance_from_line() for
-    # every point.
-    #
-    # This is an approximation and may have some errors near the poles and if
-    # the points are too distant, but it should be good enough for most use
-    # cases...
-    a, b, c = get_line_equation_coefficients(begin, end)
+    while stack:
+        first, last = stack.pop()
+        if last - first < 2:
+            continue
 
-    # Initialize to safe values
-    tmp_max_distance: float = 0
-    tmp_max_distance_position = 1
-    
-    # Check distance of all points between begin and end, exclusive
-    for point_no, point in enumerate(points[1:-1], 1):
-        d = abs(a * point.latitude + b * point.longitude + c)
-        if d > tmp_max_distance:
-            tmp_max_distance = d
-            tmp_max_distance_position = point_no
+        begin, end = points[first], points[last]
 
-    # Now that we have the most distance point, compute its real distance:
-    real_max_distance = distance_from_line(points[tmp_max_distance_position], begin, end)
+        # Use a "normal" line just to detect the most distant point (not its real distance)
+        # this is because this is faster to compute than calling distance_from_line() for
+        # every point.
+        #
+        # This is an approximation and may have some errors near the poles and if
+        # the points are too distant, but it should be good enough for most use
+        # cases...
+        a, b, c = get_line_equation_coefficients(begin, end)
 
-    # If furthest point is less than max_distance, remove all points between begin and end
-    if real_max_distance is not None and real_max_distance < _max_distance:
-        return [begin, end]
-    
-    # If furthest point is more than max_distance, use it as anchor and run
-    # function again using (begin to anchor) and (anchor to end), remove extra anchor
-    return (simplify_polyline(points[:tmp_max_distance_position + 1], _max_distance) +
-            simplify_polyline(points[tmp_max_distance_position:], _max_distance)[1:])
+        # Initialize to safe values
+        tmp_max_distance: float = 0
+        tmp_max_distance_position = first + 1
+
+        # Check distance of all points between begin and end, exclusive
+        for point_no in range(first + 1, last):
+            point = points[point_no]
+            d = abs(a * point.latitude + b * point.longitude + c)
+            if d > tmp_max_distance:
+                tmp_max_distance = d
+                tmp_max_distance_position = point_no
+
+        # Now that we have the most distance point, compute its real distance:
+        real_max_distance = distance_from_line(points[tmp_max_distance_position], begin, end)
+
+        # If furthest point is less than max_distance, remove all points between begin and end
+        if real_max_distance is not None and real_max_distance < _max_distance:
+            continue
+
+        # If furthest point is more than max_distance, use it as anchor and
+        # process (begin to anchor) and (anchor to end) the same way
+        keep[tmp_max_distance_position] = True
+        stack.append((first, tmp_max_distance_position))
+        stack.append((tmp_max_distance_position, last))
+
+    return [point for point, keep_point in zip(points, keep) if keep_point]
 
 
 class Location:
