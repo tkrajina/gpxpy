@@ -168,11 +168,14 @@ class GPXTests(mod_unittest.TestCase):
                 self.assertEqual(point.type_of_gps_fix, '3d')
                 point.type_of_gps_fix = 'dgps'
                 self.assertEqual(point.type_of_gpx_fix, 'dgps')
-            saved = mod_gpxpy.parse(gpx.to_xml(version=version))
+            serialized = gpx.to_xml(version=version)
+            self.assertEqual(serialized.count('<fix>'), 3)
+            saved = mod_gpxpy.parse(serialized)
             for point in (saved.waypoints[0], saved.routes[0].points[0], saved.tracks[0].segments[0].points[0]):
                 self.assertEqual(point.type_of_gpx_fix, 'dgps')
                 point.type_of_gpx_fix = None
                 self.assertIsNone(point.type_of_gps_fix)
+            self.assertNotIn('<fix', saved.to_xml(version=version))
 
     def parse(self, file: Any, encoding: Optional[str]=None, version: Optional[str]=None) -> mod_gpx.GPX:
         with open(f'test_files/{file}', encoding=encoding) as f:
