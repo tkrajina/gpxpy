@@ -234,6 +234,22 @@ class GPXTests(mod_unittest.TestCase):
         self.assertTrue(gpx.waypoints[0].time)
         self.assertTrue(isinstance(gpx.waypoints[0].time, mod_datetime.datetime))
 
+    def test_out_of_range_timezone_offset_is_dropped(self) -> None:
+        # A timezone offset of more than 24 hours parses, but made
+        # to_xml() raise a raw ValueError from datetime's isoformat(),
+        # so parse_time rejects it and the time becomes None, like
+        # other invalid times.
+        xml = '<gpx><wpt lat="45.0" lon="14.0"><time>2026-01-01T00:00:00+99:99</time></wpt></gpx>'
+        gpx = mod_gpxpy.parse(xml)
+        self.assertEqual(gpx.waypoints[0].time, None)
+        self.assertTrue('<time>' not in gpx.to_xml())
+
+        xml = '<gpx><wpt lat="45.0" lon="14.0"><time>2026-01-01T00:00:00+01:30</time></wpt></gpx>'
+        gpx = mod_gpxpy.parse(xml)
+        time = gpx.waypoints[0].time
+        assert time is not None
+        self.assertEqual(time.utcoffset(), mod_datetime.timedelta(hours=1, minutes=30))
+
     def test_add_elevation(self) -> None:
         gpx = mod_gpx.GPX()
         gpx.tracks.append(mod_gpx.GPXTrack())
@@ -425,8 +441,8 @@ class GPXTests(mod_unittest.TestCase):
                 nearest_loc_info =test_nearest_part( gpx, loc)
                 location=nearest_loc_info.location
                 point = gpx.tracks[nearest_loc_info.track_no].segments[nearest_loc_info.segment_no].points[nearest_loc_info.point_no]
-                self.assertTrue(point.distance_2d(location) < 0.001) # type: ignore
-                self.assertTrue(point.distance_2d(nearest_loc_info.location) < 0.001) # type: ignore
+                self.assertTrue(point.distance_2d(location) < 0.001)
+                self.assertTrue(point.distance_2d(nearest_loc_info.location) < 0.001)
                 test_nearest_part( gpx.tracks[nearest_loc_info.track_no], loc)
                 test_nearest_part( gpx.tracks[nearest_loc_info.track_no].segments[nearest_loc_info.segment_no], loc)
             
@@ -676,6 +692,11 @@ class GPXTests(mod_unittest.TestCase):
         distance = mod_geo.distance(48.56806, 21.43467, None, 48.599214, 21.430878, False)
         print(distance)
         self.assertTrue(3450 < distance < 3500)
+
+    def test_distance_to_missing_location(self) -> None:
+        location = mod_geo.Location(0, 0)
+        self.assertIsNone(location.distance_2d(None))
+        self.assertIsNone(location.distance_3d(None))
 
     def test_haversine_distance_with_non_finite_coordinates(self) -> None:
         # Non-finite coordinates come from values like lat="1e999" (which
@@ -1306,7 +1327,7 @@ class GPXTests(mod_unittest.TestCase):
         loc2 = mod_geo.Location(0, 1)
 
         loc1.elevation = 100
-        loc2.elevation = loc1.elevation + loc1.distance_2d(loc2) # type: ignore
+        loc2.elevation = loc1.elevation + loc1.distance_2d(loc2)
 
         angle_radians = mod_geo.elevation_angle(loc1, loc2, radians=True)
         angle_degrees = mod_geo.elevation_angle(loc1, loc2, radians=False)
@@ -1319,7 +1340,7 @@ class GPXTests(mod_unittest.TestCase):
         loc2 = mod_geo.Location(46, 45)
 
         loc1.elevation = 100
-        loc2.elevation = loc1.elevation + 0.5 * loc1.distance_2d(loc2) # type: ignore
+        loc2.elevation = loc1.elevation + 0.5 * loc1.distance_2d(loc2)
 
         angle_radians = mod_geo.elevation_angle(loc1, loc2, radians=True)
         angle_degrees = mod_geo.elevation_angle(loc1, loc2, radians=False)
@@ -1332,7 +1353,7 @@ class GPXTests(mod_unittest.TestCase):
         loc2 = mod_geo.Location(46, 45)
 
         loc1.elevation = 100
-        loc2.elevation = loc1.elevation + 1.5 * loc1.distance_2d(loc2) # type: ignore
+        loc2.elevation = loc1.elevation + 1.5 * loc1.distance_2d(loc2)
 
         angle_radians = mod_geo.elevation_angle(loc1, loc2, radians=True)
         angle_degrees = mod_geo.elevation_angle(loc1, loc2, radians=False)
@@ -1345,7 +1366,7 @@ class GPXTests(mod_unittest.TestCase):
         loc2 = mod_geo.Location(46, 45)
 
         loc1.elevation = 100
-        loc2.elevation = loc1.elevation - loc1.distance_2d(loc2) # type: ignore
+        loc2.elevation = loc1.elevation - loc1.distance_2d(loc2)
 
         angle_radians = mod_geo.elevation_angle(loc1, loc2, radians=True)
         angle_degrees = mod_geo.elevation_angle(loc1, loc2, radians=False)
@@ -2037,6 +2058,17 @@ class GPXTests(mod_unittest.TestCase):
         self.assertTrue(almostEqual(location.latitude, location_2.latitude))
         self.assertTrue(almostEqual(location.longitude, location_2.longitude))
 
+    def test_horizontal_delta_preserves_elevation(self) -> None:
+        delta = mod_geo.LocationDelta(latitude_diff=1, longitude_diff=2)
+        for elevation in (123.5, 0.0, None):
+            with self.subTest(elevation=elevation):
+                location = mod_geo.Location(45, 13, elevation)
+                moved = location + delta
+                self.assertEqual((location.latitude, location.longitude), (45, 13))
+                location.move(delta)
+                self.assertEqual((moved.latitude, moved.longitude), (location.latitude, location.longitude))
+                self.assertEqual(moved.elevation, location.elevation)
+
     def test_location_delta_equality(self) -> None:
         delta1 = mod_geo.LocationDelta(angle=20, distance=1000)
         delta2 = mod_geo.LocationDelta(angle=20, distance=1000)
@@ -2065,7 +2097,7 @@ class GPXTests(mod_unittest.TestCase):
         for angle in angles:
             new_location = location + mod_geo.LocationDelta(angle=angle, distance=distance)
             # All locations same distance from center
-            self.assertTrue(almostEqual(location.distance_2d(new_location), distance)) # type: ignore
+            self.assertTrue(almostEqual(location.distance_2d(new_location), distance))
             if previous_location:
                 distances_between_points.append(new_location.distance_2d(previous_location))
             previous_location = new_location
