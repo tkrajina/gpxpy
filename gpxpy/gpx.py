@@ -1073,20 +1073,17 @@ class GPXTrackSegment:
         # Point (*with* data) before and after the interval:
         start_point = None
 
-        previous_point = None
         for track_point in self.points:
             data = get_data_function(track_point)
-            if data is None and previous_point:
-                if not start_point:
-                    start_point = previous_point
-                interval.append(track_point)
+            if data is None:
+                if start_point is not None:
+                    interval.append(track_point)
             else:
-                if interval and start_point:
+                if interval and start_point is not None:
                     distances_ratios = self._get_interval_distances_ratios(interval, start_point, track_point)
                     add_missing_function(interval, start_point, track_point, distances_ratios)
-                    start_point = None
                     interval = []
-            previous_point = track_point
+                start_point = track_point
 
     def _get_interval_distances_ratios(self, interval: List[GPXTrackPoint], start: GPXTrackPoint, end: GPXTrackPoint) -> List[float]:
         assert start, start
