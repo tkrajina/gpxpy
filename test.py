@@ -1559,6 +1559,21 @@ class GPXTests(mod_unittest.TestCase):
 
         gpx.add_missing_data(get_data_function=lambda point: point.elevation, add_missing_function=_add_missing_function) # type: ignore
 
+    def test_add_missing_data_skips_leading_gap(self) -> None:
+        segment = mod_gpx.GPXTrackSegment([
+            mod_gpx.GPXTrackPoint(12, 13),
+            mod_gpx.GPXTrackPoint(12, 14),
+            mod_gpx.GPXTrackPoint(12, 15, elevation=0),
+            mod_gpx.GPXTrackPoint(12, 16),
+            mod_gpx.GPXTrackPoint(12, 17, elevation=20),
+        ])
+        starts: list[float | None] = []
+        segment.add_missing_data(
+            lambda point: point.elevation,
+            lambda gap, start, end, ratios: starts.append(start.elevation),
+        )
+        self.assertEqual(starts, [0])
+
     def test_add_missing_data_one_interval(self) -> None:
         # Test only that the add_missing_function is called with the right data
         gpx = mod_gpx.GPX()
