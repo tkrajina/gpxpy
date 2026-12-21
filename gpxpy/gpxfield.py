@@ -14,7 +14,6 @@
 
 import datetime as mod_datetime
 import re as mod_re
-import copy as mod_copy
 import xml.sax.saxutils as mod_saxutils
 
 from . import utils as mod_utils
@@ -322,6 +321,39 @@ class GPXEmailField(AbstractGPXField):
         return f'\n{indent}<{self.tag} id="{email_id}" domain="{email_domain}" />'
 
 
+class _ExtensionsList(List[Any]):
+    """
+    List of extension elements.
+
+    Deep copies are made iteratively: copy.deepcopy() recurses once per
+    nesting level, which can crash the interpreter on deeply nested
+    extensions.
+    """
+
+    def __deepcopy__(self, memo: Dict[int, Any]) -> "_ExtensionsList":
+        copied = _ExtensionsList()
+        memo[id(self)] = copied
+        for node in self:
+            node_copy = node.makeelement(node.tag, node.attrib)
+            node_copy.text = node.text
+            node_copy.tail = node.tail
+            memo[id(node)] = node_copy
+            copied.append(node_copy)
+            stack = [(node, node_copy)]
+            while stack:
+                source, target = stack.pop()
+                children = []
+                for child in source:
+                    child_copy = child.makeelement(child.tag, child.attrib)
+                    child_copy.text = child.text
+                    child_copy.tail = child.tail
+                    memo[id(child)] = child_copy
+                    children.append(child_copy)
+                    stack.append((child, child_copy))
+                target[:] = children
+        return copied
+
+
 class GPXExtensionsField(AbstractGPXField):
     """
     GPX1.1 extensions <extensions>...</extensions> key-value type.
@@ -342,12 +374,16 @@ class GPXExtensionsField(AbstractGPXField):
         Returns:
             a list of Element objects
         """
-        result: Any = []
+        result: Any = _ExtensionsList()
         extensions_node = node.find(self.tag)
         if extensions_node is None:
             return result
-        for child in extensions_node:
-            result.append(mod_copy.deepcopy(child))
+        # The parsed tree is discarded after parsing, so the children can
+        # be moved over instead of deep-copied. Besides saving the copy,
+        # copy.deepcopy() recurses once per level and can crash the
+        # interpreter on deeply nested extensions.
+        result.extend(extensions_node)
+        del extensions_node[:]
         return result
 
     def _resolve_prefix(self, qname: str, nsmap: Dict[str, str]) -> str:
@@ -397,32 +433,42 @@ class GPXExtensionsField(AbstractGPXField):
         if not prettyprint:
             indent = ''
 
-        # Build element tag and text
-        result = []
-        prefixedname = self._resolve_prefix(node.tag, nsmap)
-        result.append(f'\n{indent}<{prefixedname}')
-        for attrib, value in node.attrib.items():
-            attrib = self._resolve_prefix(attrib, nsmap)
-            result.append(f' {attrib}="{value}"')
-        result.append('>')
-        if node.text is not None:
-            result.append(mod_saxutils.escape(node.text).strip())
+        # Iterative, so that deeply nested extensions don't hit the
+        # recursion limit. Each stack entry is either an element to open
+        # (with its indent) or the markup that closes one.
+        result: List[str] = []
+        stack: List[Any] = [(node, indent)]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, str):
+                result.append(item)
+                continue
+            node, indent = item
 
-        # Build subelement nodes
-        for child in node:
-            result.append(self._ETree_to_xml(child, nsmap,
-                                             prettyprint=prettyprint,
-                                             indent=f'{indent}  '))
+            # Build element tag and text
+            prefixedname = self._resolve_prefix(node.tag, nsmap)
+            result.append(f'\n{indent}<{prefixedname}')
+            for attrib, value in node.attrib.items():
+                attrib = self._resolve_prefix(attrib, nsmap)
+                result.append(f' {attrib}="{value}"')
+            result.append('>')
+            if node.text is not None:
+                result.append(mod_saxutils.escape(node.text).strip())
 
-        # Add tail and close tag
-        tail = node.tail
-        if tail is not None:
-            tail = mod_saxutils.escape(tail.strip())
-        else:
-            tail = ''
-        if len(node) > 0:
-            result.append(f'\n{indent}')
-        result.append(f'</{prefixedname}>{tail}')
+            # Add tail and close tag, after the subelement nodes
+            tail = node.tail
+            if tail is not None:
+                tail = mod_saxutils.escape(tail.strip())
+            else:
+                tail = ''
+            closing = ''
+            if len(node) > 0:
+                closing = f'\n{indent}'
+            stack.append(f'{closing}</{prefixedname}>{tail}')
+
+            # Build subelement nodes
+            for child in reversed(node):
+                stack.append((child, f'{indent}  ' if prettyprint else ''))
 
         return ''.join(result)
 

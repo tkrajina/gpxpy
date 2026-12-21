@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import io as mod_io
 import logging as mod_logging
 import re as mod_re
 
@@ -110,7 +111,16 @@ class GPXParser:
 
         # Build tree
         try:
-            root = mod_etree.XML(self.xml)
+            # etree's tree builder recurses once per level, and a document
+            # with deeply nested elements (inside <extensions>, say) can
+            # crash the interpreter with a segfault. iterparse builds the
+            # same tree without recursing.
+            tree_builder = mod_etree.iterparse(mod_io.StringIO(self.xml))
+            for _event in tree_builder:
+                pass
+            # root is set once the iterator is exhausted, but the stubs
+            # don't declare it.
+            root = getattr(tree_builder, 'root')
         except Exception as e:
             log.debug('Error in:\n%s\n-----------\n', self.xml, exc_info=True)
             raise mod_gpx.GPXXMLSyntaxException(f'Error parsing XML: {e}', e)

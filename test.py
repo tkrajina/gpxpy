@@ -29,6 +29,7 @@ import copy as mod_copy
 import datetime as mod_datetime
 import random as mod_random
 import math as mod_math
+import subprocess as mod_subprocess
 import sys as mod_sys
 import unittest as mod_unittest
 import xml.dom.minidom as mod_minidom
@@ -3755,6 +3756,31 @@ class GPXTests(mod_unittest.TestCase):
         self.assertAlmostEqual(waypoint_orig.latitude, waypoint.latitude)
         self.assertAlmostEqual(waypoint_orig.longitude, waypoint.longitude)
         self.assertAlmostEqual(waypoint_orig.elevation, waypoint.elevation) # type: ignore
+
+    def test_deeply_nested_extensions(self) -> None:
+        # Deeply nested elements used to crash the interpreter with a
+        # segfault inside etree (issue #345). Run this in a subprocess so a
+        # crash shows up as a failed test instead of killing the test run.
+        script = '''import gpxpy
+
+depth = 50000
+nested = '<ext:a>' * depth + 'x' + '</ext:a>' * depth
+xml = ('<?xml version="1.0"?><gpx version="1.1" creator="test" xmlns:ext="http://example.com/ext">'
+       '<wpt lat="1" lon="2"><extensions>' + nested + '</extensions></wpt></gpx>')
+gpx = gpxpy.parse(xml)
+node = gpx.waypoints[0].extensions[0]
+for _ in range(depth - 1):
+    node = node[0]
+assert node.text == 'x', node.text
+clone = gpx.clone()
+clone.waypoints[0].extensions[0].set('k', 'v')
+assert 'k' not in gpx.waypoints[0].extensions[0].attrib
+assert gpx.to_xml(prettyprint=False).count('<ext:a>') == depth
+print('ok')
+'''
+        result = mod_subprocess.run([mod_sys.executable, '-c', script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'ok')
 
 if __name__ == '__main__':
     mod_unittest.main()
