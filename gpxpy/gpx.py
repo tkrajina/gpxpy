@@ -2684,11 +2684,13 @@ class GPX:
 
         self.nsmap['defaultns'] = f'http://www.topografix.com/GPX/{version_path}'
 
-        if not self.schema_locations:
+        # schema_locations is a flat list of (namespace, schema url) pairs. The
+        # GPX pair is needed also when only extension schemas have been added:
+        if self.nsmap['defaultns'] not in self.schema_locations[::2]:
             self.schema_locations = [
                 f'http://www.topografix.com/GPX/{version_path}',
                 f'http://www.topografix.com/GPX/{version_path}/gpx.xsd',
-            ]
+            ] + self.schema_locations
 
         content = mod_gpxfield.gpx_fields_to_xml(
             self, 'gpx', version,

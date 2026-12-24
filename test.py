@@ -3694,6 +3694,23 @@ class GPXTests(mod_unittest.TestCase):
         with open('test_files/custom_schema_locations.gpx') as f:
             self.assertEqual(gpx.to_xml(), f.read())
 
+    def test_append_extension_schema_locations(self) -> None:
+        extension_schema = [
+            'http://www.garmin.com/xmlschemas/GpxExtensions/v3',
+            'http://www.garmin.com/xmlschemas/GpxExtensionsv3.xsd',
+        ]
+        for version in ('1.0', '1.1'):
+            gpx = mod_gpx.GPX()
+            gpx.schema_locations.extend(extension_schema)
+            gpx_ns = f'http://www.topografix.com/GPX/{version.replace(".", "/")}'
+            expected = [gpx_ns, f'{gpx_ns}/gpx.xsd'] + extension_schema
+
+            xml = gpx.to_xml(version)
+            self.assertIn(f'xsi:schemaLocation="{" ".join(expected)}"', xml)
+            # Not added again the next time:
+            self.assertEqual(xml, gpx.to_xml(version))
+            self.assertEqual(expected, mod_gpxpy.parse(xml).schema_locations)
+
     def test_parse_custom_schema_locations(self) -> None:
         gpx = self.parse('custom_schema_locations.gpx')
         self.assertEqual(
