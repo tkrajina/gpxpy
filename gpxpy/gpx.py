@@ -2018,8 +2018,10 @@ class GPX:
         Parameters
         ----------
 
-        max_points : int
-            The maximum number of points to include in the GPX
+        max_points_no : int
+            Maximum total number of track points. Each non-empty segment
+            keeps its first point. A smaller limit than the number of such
+            segments raises ValueError before any points are changed.
         min_distance : float
             The minimum separation in meters between points
         """
@@ -2029,23 +2031,44 @@ class GPX:
         if max_points_no is not None and max_points_no < 2:
             raise ValueError("max_points_no must be greater than or equal to 2")
 
-        points_no = len(list(self.walk()))
-        if max_points_no is not None and points_no <= max_points_no:
-            # No need to reduce points only if no min_distance is specified:
-            if not min_distance:
+        segments = [
+            segment for track in self.tracks for segment in track.segments if segment.points
+        ]
+        if max_points_no is not None:
+            if max_points_no < len(segments):
+                raise ValueError("max_points_no must allow one point per non-empty segment")
+            if not min_distance and self.get_track_points_no() <= max_points_no:
                 return
 
-        length = self.length_3d()
-
-        min_distance = min_distance or 0
-        max_points_no = max_points_no or 1000000000
-
-        min_distance = max(min_distance, mod_math.ceil(length / max_points_no))
-
+        # The distance estimate usually suffices, but every segment retains
+        # its first point and stationary tracks can have zero total length.
+        estimate = mod_math.ceil(self.length_3d() / (max_points_no or 1000000000))
+        spacing = max(min_distance or 0, estimate)
         for track in self.tracks:
-            track.reduce_points(min_distance)
+            track.reduce_points(spacing)
 
-        # TODO
+        remaining = self.get_track_points_no()
+        if max_points_no is not None and remaining > max_points_no:
+            # Share the remaining slots in proportion to each segment's
+            # non-initial points. Carry rounding across segment boundaries.
+            available = remaining - len(segments)
+            slots = int(max_points_no) - len(segments)
+            remainder = 0
+            for segment in segments:
+                count = len(segment.points) - 1
+                keep, remainder = divmod(count * slots + remainder, available)
+                if keep == count:
+                    continue
+                points = segment.points
+                if not keep:
+                    segment.points = points[:1]
+                    continue
+                segment.points = [points[0]] + [
+                    points[i * count // keep] for i in range(1, keep + 1)
+                ]
+                # Skipping points on a loop can bring neighbours closer again.
+                segment.reduce_points(spacing)
+
         log.debug('Track reduced to %s points', self.get_track_points_no())
 
     def adjust_time(self, delta: mod_datetime.timedelta, all: bool=False) -> None:
