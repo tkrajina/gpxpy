@@ -3649,6 +3649,22 @@ class GPXTests(mod_unittest.TestCase):
         with self.assertRaises(mod_gpx.GPXException):
             gpx.fill_time_data_with_regular_intervals(start_time=start_time, end_time=end_time)
 
+    def test_gpx_fill_time_data_preserves_partial_times(self) -> None:
+        gpx = mod_gpxpy.parse("""<gpx version="1.1" creator="test"><trk><trkseg>
+            <trkpt lat="1" lon="1"/>
+            <trkpt lat="2" lon="2"><time>2024-02-10T10:00:00Z</time></trkpt>
+            <trkpt lat="3" lon="3"/>
+            <trkpt lat="4" lon="4"/>
+        </trkseg></trk></gpx>""")
+        original = [point.time for point in gpx.walk(only_points=True)]
+        with self.assertRaises(mod_gpx.GPXException):
+            gpx.fill_time_data_with_regular_intervals(
+                start_time=mod_datetime.datetime(2026, 1, 1),
+                time_delta=mod_datetime.timedelta(seconds=2),
+                force=False,
+            )
+        self.assertEqual([point.time for point in gpx.walk(only_points=True)], original)
+
     def test_gpx_fill_time_data_raises_when_force_is_false(self) -> None:
         gpx = self.parse('Mojstrovka.gpx')
 

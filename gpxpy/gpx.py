@@ -2620,7 +2620,7 @@ class GPX:
         if not (start_time and end_time) and not (start_time and time_delta) and not (time_delta and end_time):
             raise GPXException('You must provide at least two parameters among start_time, time_step, and end_time')
 
-        if self.has_times() and not force:
+        if not force and any(point.time is not None for point in self.walk(only_points=True)):
             raise GPXException('GPX file currently contains time data. Use force=True to overwrite.')
 
         point_no = self.get_points_no()
