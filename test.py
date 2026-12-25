@@ -3756,5 +3756,13 @@ class GPXTests(mod_unittest.TestCase):
         self.assertAlmostEqual(waypoint_orig.longitude, waypoint.longitude)
         self.assertAlmostEqual(waypoint_orig.elevation, waypoint.elevation) # type: ignore
 
+    def test_email_with_xml_special_characters_round_trips(self) -> None:
+        gpx = mod_gpx.GPX()
+        gpx.author_email = 'a<&"b@c<&"d'
+
+        reparsed = mod_gpxpy.parse(gpx.to_xml(version='1.1'))
+
+        self.assertEqual(gpx.author_email, reparsed.author_email)
+
 if __name__ == '__main__':
     mod_unittest.main()

@@ -319,6 +319,9 @@ class GPXEmailField(AbstractGPXField):
             email_id = value
             email_domain = 'unknown'
 
+        email_id = mod_saxutils.escape(email_id, {'"': '&quot;'})
+        email_domain = mod_saxutils.escape(email_domain, {'"': '&quot;'})
+
         return f'\n{indent}<{self.tag} id="{email_id}" domain="{email_domain}" />'
 
 
