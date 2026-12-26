@@ -812,6 +812,69 @@ class GPXTests(mod_unittest.TestCase):
 
         self.assertEqual(100, gpx.tracks[0].segments[0].points[0].elevation)
 
+    def test_whitespace_in_time(self) -> None:
+        gpx = mod_gpxpy.parse("""<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <time>
+      2018-09-19T14:17:00Z
+    </time>
+  </metadata>
+  <wpt lat="52.902352" lon="-118.099242">
+    <time>  2018-09-19T14:17:05.500+02:00  </time>
+  </wpt>
+  <rte>
+    <rtept lat="52.902352" lon="-118.099242">
+      <time>\t2018-09-19T14:17:10Z\t</time>
+    </rtept>
+  </rte>
+  <trk>
+    <trkseg>
+      <trkpt lat="52.902352" lon="-118.099242">
+        <ele>
+          1195.06
+        </ele>
+        <time>
+          2018-09-19T14:17:17Z
+        </time>
+      </trkpt>
+      <trkpt lat="52.902352" lon="-118.099242">
+        <time>   </time>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>""")
+
+        self.assertEqual(
+            gpx.time,
+            mod_datetime.datetime(2018, 9, 19, 14, 17, 0, tzinfo=mod_gpxfield.SimpleTZ('Z')),
+        )
+        self.assertEqual(
+            gpx.waypoints[0].time,
+            mod_datetime.datetime(2018, 9, 19, 14, 17, 5, 500000, tzinfo=mod_gpxfield.SimpleTZ('+02:00')),
+        )
+        self.assertEqual(
+            gpx.routes[0].points[0].time,
+            mod_datetime.datetime(2018, 9, 19, 14, 17, 10, tzinfo=mod_gpxfield.SimpleTZ('Z')),
+        )
+        self.assertEqual(
+            gpx.tracks[0].segments[0].points[0].time,
+            mod_datetime.datetime(2018, 9, 19, 14, 17, 17, tzinfo=mod_gpxfield.SimpleTZ('Z')),
+        )
+        self.assertIsNone(gpx.tracks[0].segments[0].points[1].time)
+        self.assertIn('<time>2018-09-19T14:17:17Z</time>', gpx.to_xml())
+
+        self.assertIsNone(mod_gpxfield.parse_time(''))
+        self.assertEqual(
+            mod_gpxfield.parse_time(' \t\n2018-09-19 14:17:17 \r\n '),
+            mod_datetime.datetime(2018, 9, 19, 14, 17, 17),
+        )
+        for invalid in ('   ', '\t\n', '2018-09-19T 14:17:17Z', '2018-09-19  14:17:17Z'):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(mod_gpx.GPXException):
+                    mod_gpxfield.parse_time(invalid)
+                self.assertIsNone(mod_gpxfield.TIME_TYPE.from_string(invalid))
+
     def test_positions_on_track_2(self) -> None:
         gpx = mod_gpx.GPX()
         track = mod_gpx.GPXTrack()
