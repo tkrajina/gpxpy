@@ -81,7 +81,7 @@ def parse_time(string: str) -> Optional[mod_datetime.datetime]:
     from . import gpx as mod_gpx
     if not string:
         return None
-    m = RE_TIMESTAMP.match(string)
+    m = RE_TIMESTAMP.match(string.strip())
     if m:
         dt = [int(m.group(i)) for i in range(1, 7)]
         if m.group(7):
