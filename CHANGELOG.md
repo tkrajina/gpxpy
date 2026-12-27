@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix `gpxxml.split_gpxs`/`join_gpxs` skipping adjacent `trk`/`rte`/`wpt` elements in compact (whitespace-free) GPX XML
+
 ## v1.6.1
 
 - Minor fix
