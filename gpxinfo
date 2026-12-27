@@ -7,6 +7,7 @@ Command line utility to extract basic statistics from gpx file(s)
 import sys as mod_sys
 import logging as mod_logging
 import argparse as mod_argparse
+import re as mod_re
 
 import gpxpy as mod_gpxpy
 import gpxpy.gpx as mod_gpx
@@ -112,6 +113,16 @@ def print_gpx_info(gpx: mod_gpx.GPX, gpx_file: str) -> None:
             print_gpx_part_info(segment, indentation='        ')
 
 
+def read_gpx(filename: str) -> mod_gpx.GPX:
+    with open(filename, 'rb') as stream:
+        data = stream.read()
+    # GPXParser decodes bytes as UTF-8. Respect an explicit XML encoding first.
+    declaration = mod_re.match(br"""<\?xml\s[^?]*?\bencoding\s*=\s*['"]([a-zA-Z][a-zA-Z0-9._-]*)['"]""", data)
+    if declaration:
+        return mod_gpxpy.parse(data.decode(declaration.group(1).decode('ascii')))
+    return mod_gpxpy.parse(data)
+
+
 def run(gpx_files: List[str]) -> None:
     if not gpx_files:
         print('No GPX files given')
@@ -119,7 +130,7 @@ def run(gpx_files: List[str]) -> None:
 
     for gpx_file in gpx_files:
         try:
-            gpx = mod_gpxpy.parse(open(gpx_file))
+            gpx = read_gpx(gpx_file)
             print_gpx_info(gpx, gpx_file)
         except Exception as e:
             mod_logging.exception(e)
