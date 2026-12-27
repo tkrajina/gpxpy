@@ -252,7 +252,7 @@ def distance(latitude_1: float, longitude_1: float, elevation_1: Optional[float]
     if haversine or (abs(latitude_1 - latitude_2) > HAVERSINE_THRESHOLD or abs(longitude_1 - longitude_2) > HAVERSINE_THRESHOLD):
         return haversine_distance(latitude_1, longitude_1, latitude_2, longitude_2)
 
-    coef = mod_math.cos(mod_math.radians(latitude_1))
+    coef = mod_math.cos(mod_math.radians((latitude_1 + latitude_2) / 2))
     x = latitude_1 - latitude_2
     y = (longitude_1 - longitude_2) * coef
 

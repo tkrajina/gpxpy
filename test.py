@@ -693,6 +693,12 @@ class GPXTests(mod_unittest.TestCase):
         print(distance)
         self.assertTrue(3450 < distance < 3500)
 
+    def test_short_distance_is_symmetric(self) -> None:
+        start = mod_geo.Location(60, 10, 100)
+        end = mod_geo.Location(60.05, 10.08, 150)
+        self.assertEqual(start.distance_2d(end), end.distance_2d(start))
+        self.assertEqual(start.distance_3d(end), end.distance_3d(start))
+
     def test_distance_to_missing_location(self) -> None:
         location = mod_geo.Location(0, 0)
         self.assertIsNone(location.distance_2d(None))
