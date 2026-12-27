@@ -234,6 +234,30 @@ class GPXTests(mod_unittest.TestCase):
         self.assertTrue(gpx.waypoints[0].time)
         self.assertTrue(isinstance(gpx.waypoints[0].time, mod_datetime.datetime))
 
+    def test_end_of_day_track_time(self) -> None:
+        """Preserve track duration and export midnight on the next day."""
+        xml = (
+            '<gpx version="1.1"><trk><trkseg>'
+            '<trkpt lat="0" lon="0"><time>2027-12-31T23:59:59Z</time></trkpt>'
+            '<trkpt lat="0" lon="1"><time>2027-12-31T24:00:00Z</time></trkpt>'
+            '</trkseg></trk></gpx>'
+        )
+        gpx = mod_gpxpy.parse(xml)
+        self.assertEqual(gpx.tracks[0].segments[0].get_duration(), 1)
+        self.assertIn('<time>2028-01-01T00:00:00Z</time>', gpx.to_xml())
+
+    def test_end_of_day_time_with_offset(self) -> None:
+        """Keep the local offset when rolling over a leap day."""
+        time = mod_gpxfield.parse_time('2028-02-29T24:00:00.000+01:30')
+        assert time is not None
+        self.assertEqual(time.isoformat(), '2028-03-01T00:00:00+01:30')
+
+    def test_invalid_end_of_day_times(self) -> None:
+        """Reject nonzero minutes or seconds, even below one microsecond."""
+        for clock in ('24:01:00', '24:00:01', '24:00:00.0000001'):
+            stamp = f'2027-12-31T{clock}Z'
+            self.assertIsNone(mod_gpxfield.TIME_TYPE.from_string(stamp), stamp)
+
     def test_out_of_range_timezone_offset_is_dropped(self) -> None:
         # A timezone offset of more than 24 hours parses, but made
         # to_xml() raise a raw ValueError from datetime's isoformat(),

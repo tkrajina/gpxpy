@@ -89,6 +89,7 @@ def parse_time(string: str) -> Optional[mod_datetime.datetime]:
             dt.append(int(f + "0" * (6 - len(f))))
         else:
             dt.append(0)
+        tz = None
         if m.group(8):
             tz = SimpleTZ(m.group(8))
             if abs(tz.offset) >= 24 * 60:
@@ -97,6 +98,11 @@ def parse_time(string: str) -> Optional[mod_datetime.datetime]:
                 # reject it here: like other invalid times, it becomes None.
                 raise mod_gpx.GPXException(f'Invalid time: {string}')
             dt.append(tz) # type: ignore
+        # XML Schema allows 24:00:00 only at exact midnight. Check the
+        # full fraction, not just the microseconds retained above.
+        if dt[3:6] == [24, 0, 0] and not (m.group(7) or '').strip('.0'):
+            midnight = mod_datetime.datetime(dt[0], dt[1], dt[2], tzinfo=tz)
+            return midnight + mod_datetime.timedelta(days=1)
         return mod_datetime.datetime(*dt) # type: ignore
     raise mod_gpx.GPXException(f'Invalid time: {string}')
 
