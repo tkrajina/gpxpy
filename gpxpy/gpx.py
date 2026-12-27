@@ -2510,6 +2510,21 @@ class GPX:
         return min((NearestLocationData(pt, tr, seg, pt_no) for pt, tr, seg, pt_no in self.walk()),
                    key=lambda x: x.location.distance_2d(location), default=None)
 
+    def get_nearest_point_data(self, location: mod_geo.Location) -> Optional[PointData]:
+        """
+        Return PointData for the track point nearest to location (by 2d
+        distance), or None if there are no track points.
+
+        PointData.distance_from_start is the same value as in
+        get_points_data(): the 3d distance along the tracks, not counting gaps
+        between segments or tracks.
+
+        Only one point is returned, the first one in case of a tie. Routes and
+        waypoints are not searched.
+        """
+        return min(self.get_points_data(),
+                   key=lambda x: x.point.distance_2d(location), default=None)
+
     def add_elevation(self, delta: float) -> None:
         """
         Adjusts elevation data of GPX data.

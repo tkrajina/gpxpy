@@ -173,6 +173,32 @@ class GPXTests(mod_unittest.TestCase):
 
         return gpx
 
+    def test_get_nearest_point_data(self) -> None:
+        points = [mod_gpx.GPXTrackPoint(0, longitude)
+                  for longitude in (0, 0.001, 0.002, 0.01, 0.011)]
+        gpx = mod_gpx.GPX()
+        gpx.tracks.append(mod_gpx.GPXTrack())
+        gpx.tracks[0].segments.append(mod_gpx.GPXTrackSegment(points[:3]))
+        gpx.tracks[0].segments.append(mod_gpx.GPXTrackSegment(points[3:]))
+        step = points[1].distance_3d(points[0])
+        assert step is not None
+
+        # Middle of the first segment, searched from slightly off the track
+        middle = gpx.get_nearest_point_data(mod_geo.Location(0.0001, 0.001))
+        assert middle is not None
+        self.assertIs(middle.point, points[1])
+        self.assertEqual((middle.track_no, middle.segment_no, middle.point_no), (0, 0, 1))
+        self.assertAlmostEqual(middle.distance_from_start, step)
+
+        # Second segment: the gap between segments is not counted
+        last = gpx.get_nearest_point_data(points[4])
+        assert last is not None
+        self.assertIs(last.point, points[4])
+        self.assertEqual((last.track_no, last.segment_no, last.point_no), (0, 1, 1))
+        self.assertAlmostEqual(last.distance_from_start, 3 * step)
+
+        self.assertIsNone(mod_gpx.GPX().get_nearest_point_data(points[0]))
+
     def test_simple_parse_function(self) -> None:
         # Must not throw any exception:
         with open('test_files/korita-zbevnica.gpx', encoding='utf-8') as f:
