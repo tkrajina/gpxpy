@@ -30,6 +30,8 @@ import datetime as mod_datetime
 import random as mod_random
 import math as mod_math
 import sys as mod_sys
+import subprocess as mod_subprocess
+import tempfile as mod_tempfile
 import unittest as mod_unittest
 import xml.dom.minidom as mod_minidom
 
@@ -409,6 +411,26 @@ class GPXTests(mod_unittest.TestCase):
         name = gpx.waypoints[0].name
 
         self.assertTrue(make_str(name) == 'test') # type: ignore
+
+    def test_gpxinfo_input_encodings(self) -> None:
+        with mod_tempfile.TemporaryDirectory() as directory:
+            filenames = []
+            for encoding, declaration, name in (
+                ('utf-8', '', 'São Paulo → 東京'),
+                ('utf-8-sig', '<?xml version="1.0" encoding="UTF-8"?>', 'Köln'),
+                ('latin-1', "<?xml version='1.0' encoding='ISO-8859-1'?>", 'Málaga'),
+            ):
+                filename = mod_os.path.join(directory, encoding + '.gpx')
+                with open(filename, 'w', encoding=encoding) as stream:
+                    stream.write(f'{declaration}<gpx version="1.1" creator="test"><metadata><name>{name}</name></metadata></gpx>')
+                filenames.append(filename)
+            output = mod_subprocess.check_output(
+                [mod_sys.executable, '-X', 'warn_default_encoding', '-W', 'error::EncodingWarning', 'gpxinfo', *filenames],
+                env={**mod_os.environ, 'PYTHONIOENCODING': 'utf-8'}, encoding='utf-8',
+            )
+        self.assertIn('GPX name: São Paulo → 東京', output)
+        self.assertIn('GPX name: Köln', output)
+        self.assertIn('GPX name: Málaga', output)
 
     def test_unicode_bom_noencoding(self) -> None:
         gpx = self.parse('unicode_with_bom_noencoding.gpx', encoding='utf-8')
