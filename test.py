@@ -468,6 +468,68 @@ class GPXTests(mod_unittest.TestCase):
         self.assertEqual(gpx.tracks[0].segments[0].points[0].time, mod_datetime.datetime(1901, 12, 13, 20, 45, 52, 207343, tzinfo=mod_gpxfield.SimpleTZ()))
         self.assertEqual(gpx.tracks[0].segments[0].points[1].time, mod_datetime.datetime(1901, 12, 13, 20, 45, 52, 207000, tzinfo=mod_gpxfield.SimpleTZ()))
 
+    def test_reduce_stationary_track(self) -> None:
+        gpx = mod_gpx.GPX()
+        track = mod_gpx.GPXTrack()
+        gpx.tracks.append(track)
+        points = [mod_gpx.GPXTrackPoint(0, 0) for _ in range(101)]
+        segment = mod_gpx.GPXTrackSegment(points=points)
+        track.segments.append(segment)
+
+        gpx.reduce_points(max_points_no=5)
+
+        self.assertEqual(len(segment.points), 5)
+        for actual, expected in zip(segment.points, points[::25]):
+            self.assertIs(actual, expected)
+
+    def test_reduce_across_tracks_and_empty_segments(self) -> None:
+        gpx = mod_gpx.GPX()
+        segments = []
+        for latitude in (0, 1, 2):
+            track = mod_gpx.GPXTrack()
+            gpx.tracks.append(track)
+            points = [mod_gpx.GPXTrackPoint(latitude, lon) for lon in (0, 0.01)]
+            segment = mod_gpx.GPXTrackSegment(points=points)
+            track.segments.extend([mod_gpx.GPXTrackSegment(), segment])
+            segments.append(segment)
+        starts = [segment.points[0] for segment in segments]
+
+        gpx.reduce_points(max_points_no=4, min_distance=10)
+
+        self.assertEqual(gpx.get_track_points_no(), 4)
+        for track, segment, start in zip(gpx.tracks, segments, starts):
+            self.assertEqual(track.segments[0].points, [])
+            self.assertIs(segment.points[0], start)
+        gpx.reduce_points(max_points_no=3)
+        self.assertEqual([segment.points for segment in segments], [[p] for p in starts])
+
+    def test_reduce_does_not_reintroduce_short_distances_on_a_loop(self) -> None:
+        gpx = mod_gpx.GPX()
+        track = mod_gpx.GPXTrack()
+        gpx.tracks.append(track)
+        loop = mod_gpx.GPXTrackSegment(points=[
+            mod_gpx.GPXTrackPoint(0, lon) for lon in (0, 0.001, 0)
+        ])
+        track.segments.append(loop)
+        for latitude in (1, 2):
+            track.segments.append(mod_gpx.GPXTrackSegment(points=[
+                mod_gpx.GPXTrackPoint(latitude, 0)
+            ]))
+        gpx.reduce_points(max_points_no=4, min_distance=10)
+        self.assertEqual(len(loop.points), 1)
+
+    def test_reduce_impossible_limit_leaves_segments_intact(self) -> None:
+        gpx = mod_gpx.GPX()
+        track = mod_gpx.GPXTrack()
+        gpx.tracks.append(track)
+        for _ in range(3):
+            track.segments.append(mod_gpx.GPXTrackSegment(points=[
+                mod_gpx.GPXTrackPoint(0, 0), mod_gpx.GPXTrackPoint(0, 0)
+            ]))
+        with self.assertRaises(ValueError):
+            gpx.reduce_points(max_points_no=2, min_distance=1)
+        self.assertEqual(gpx.get_track_points_no(), 6)
+
     def test_reduce_gpx_file(self) -> None:
         f = open('test_files/Mojstrovka.gpx')
         parser = mod_parser.GPXParser(f)
