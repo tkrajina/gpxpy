@@ -14,8 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import gpxpy
-
 from setuptools import setup # type: ignore
 
 with open('README.md') as f:
@@ -23,7 +21,6 @@ with open('README.md') as f:
 
 setup(
     name='gpxpy',
-    version=gpxpy.__version__,
     description='GPX file parser and GPS track manipulation library',
     long_description=long_description,
     long_description_content_type="text/markdown",
