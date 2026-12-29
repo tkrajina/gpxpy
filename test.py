@@ -3596,6 +3596,26 @@ class GPXTests(mod_unittest.TestCase):
         self.assertNotIn('e-', xml)
         f.close()
 
+    def test_fill_times_without_rounding_drift(self) -> None:
+        gpx = mod_gpx.GPX()
+        track = mod_gpx.GPXTrack()
+        gpx.tracks.append(track)
+        points = [mod_gpx.GPXTrackPoint(0, 0) for _ in range(4)]
+        track.segments.append(mod_gpx.GPXTrackSegment(points))
+        start = mod_datetime.datetime(2024, 1, 1)
+        end = start + mod_datetime.timedelta(seconds=1)
+
+        gpx.fill_time_data_with_regular_intervals(
+            start_time=start, end_time=end
+        )
+
+        self.assertEqual([point.time for point in points], [
+            start,
+            start + mod_datetime.timedelta(microseconds=333333),
+            start + mod_datetime.timedelta(microseconds=666667),
+            end,
+        ])
+
     def test_gpx_fill_time_data_with_start_time_and_end_time(self) -> None:
         gpx = self.parse('cerknicko-jezero.gpx')
 

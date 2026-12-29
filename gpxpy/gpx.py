@@ -2624,11 +2624,12 @@ class GPX:
             raise GPXException('GPX file currently contains time data. Use force=True to overwrite.')
 
         point_no = self.get_points_no()
+        duration = None
 
         if start_time and end_time:
             if start_time > end_time:
                 raise GPXException('Invalid parameters: end_time must occur after start_time')
-            time_delta = (end_time - start_time) / (point_no - 1)
+            duration = end_time - start_time
         elif end_time and not start_time and time_delta:
             start_time = end_time - (point_no - 1) * time_delta
 
@@ -2639,6 +2640,9 @@ class GPX:
         for point in self.walk(only_points=True):
             if i == 0:
                 point.time = start_time
+            elif duration is not None and start_time is not None:
+                # Round each offset once so interval rounding cannot accumulate.
+                point.time = start_time + duration * (i / (point_no - 1))
             elif time_delta is not None and start_time is not None:
                 point.time = start_time + i * time_delta
             i += 1
