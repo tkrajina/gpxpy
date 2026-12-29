@@ -617,6 +617,7 @@ def gpx_check_slots_and_default_values(classs: type[_GPXModel]) -> None:
     try:
         attributes = [x for x in dir(instance)
                       if not x.startswith(('_', 'gpx_'))
+                      and not isinstance(getattr(classs, x, None), property)
                       and not callable(getattr(instance, x))]
     except Exception as e:
         raise Exception(f'Error reading attributes for {classs.__name__}: {e}')

@@ -157,6 +157,26 @@ class GPXTests(mod_unittest.TestCase):
     Add tests here.
     """
 
+    def test_gps_fix_alias(self) -> None:
+        for version in ('1.0', '1.1'):
+            xml = f'<gpx version="{version}" creator="test">' \
+                  '<wpt lat="1" lon="2"><fix>3d</fix></wpt>' \
+                  '<rte><rtept lat="1" lon="2"><fix>3d</fix></rtept></rte>' \
+                  '<trk><trkseg><trkpt lat="1" lon="2"><fix>3d</fix></trkpt></trkseg></trk></gpx>'
+            gpx = mod_gpxpy.parse(xml)
+            for point in (gpx.waypoints[0], gpx.routes[0].points[0], gpx.tracks[0].segments[0].points[0]):
+                self.assertEqual(point.type_of_gps_fix, '3d')
+                point.type_of_gps_fix = 'dgps'
+                self.assertEqual(point.type_of_gpx_fix, 'dgps')
+            serialized = gpx.to_xml(version=version)
+            self.assertEqual(serialized.count('<fix>'), 3)
+            saved = mod_gpxpy.parse(serialized)
+            for point in (saved.waypoints[0], saved.routes[0].points[0], saved.tracks[0].segments[0].points[0]):
+                self.assertEqual(point.type_of_gpx_fix, 'dgps')
+                point.type_of_gpx_fix = None
+                self.assertIsNone(point.type_of_gps_fix)
+            self.assertNotIn('<fix', saved.to_xml(version=version))
+
     def parse(self, file: Any, encoding: Optional[str]=None, version: Optional[str]=None) -> mod_gpx.GPX:
         with open(f'test_files/{file}', encoding=encoding) as f:
             parser = mod_parser.GPXParser(f)
