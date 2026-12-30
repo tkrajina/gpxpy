@@ -73,8 +73,11 @@ class SimpleTZ(mod_datetime.tzinfo):
     def __repr__(self) -> str:
         return f'SimpleTZ({self.tzname(None)!r})'
 
-    def __eq__(self, other: Any) -> bool:
-        return self.offset == other.offset # type: ignore
+    def __eq__(self, other: object) -> bool:
+        """Compare UTC offsets only between SimpleTZ instances."""
+        if not isinstance(other, SimpleTZ):
+            return NotImplemented
+        return self.offset == other.offset
 
 
 def parse_time(string: str) -> Optional[mod_datetime.datetime]:
