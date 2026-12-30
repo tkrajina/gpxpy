@@ -1924,6 +1924,14 @@ class GPXTests(mod_unittest.TestCase):
             print(f'Parsing: {timestamp}')
             self.assertTrue(mod_gpxfield.parse_time(timestamp) is not None)
 
+    def test_simple_tz_equality(self) -> None:
+        """Compare GPX time zones by offset and defer to other types."""
+        tz = mod_gpxfield.SimpleTZ('Z')
+        self.assertEqual(tz, mod_gpxfield.SimpleTZ('+00:00'))
+        self.assertNotEqual(tz, mod_gpxfield.SimpleTZ('+01:00'))
+        self.assertNotEqual(tz, None)
+        self.assertIs(tz.__eq__(mod_datetime.timezone.utc), NotImplemented)
+
     def test_dst_in_SimpleTZ(self) -> None:
         # No DST in UTC times.
         timestamps = ['2001-10-26T19:32:52Z',
