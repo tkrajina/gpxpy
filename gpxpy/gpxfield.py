@@ -239,10 +239,17 @@ class GPXComplexField(AbstractGPXField):
     def from_xml(self, node: Any, version: str) -> Any:
         if self.is_list:
             result = []
+            # Usually all the points have the same few tags, so find the fields
+            # to read once for every combination of tags, not for every point.
+            fields_by_tags: Dict[Tuple[str, ...], List[Any]] = {}
             for child in node:
                 if child.tag == self.tag:
+                    tags = tuple([grandchild.tag for grandchild in child])
+                    fields = fields_by_tags.get(tags)
+                    if fields is None:
+                        fields = fields_by_tags[tags] = _fields_to_read(self.classs, tags, version)
                     result.append(gpx_fields_from_xml(self.classs, child,
-                                                      version))
+                                                      version, fields))
             return result
         else:
             field_node = node.find(self.tag)
@@ -574,13 +581,50 @@ class _XMLNode(Protocol):
     def find(self, path: str, /) -> Optional['_XMLNode']: ...
 
 
+def _fields_to_read(classs: type[_GPXModel], tags: Collection[str], version: str) -> List[Any]:
+    """
+    Leave out the fields that keep their default value in a new instance.
+
+    Args:
+        classs: class with the GPX fields
+        tags: tags of the children of the XML node
+        version: str of the gpx version "1.0" or "1.1"
+
+    Returns:
+        The fields needed to read a node with those children, in the
+        original order.
+    """
+    result: List[Any] = []
+    depth = 0 # Number of containers we are in
+    missing = '' # Closing tag of the missing container we are in
+    for gpx_field in classs.gpx_11_fields if version == '1.1' else classs.gpx_10_fields:
+        if missing:
+            if gpx_field == missing:
+                missing = ''
+            elif not isinstance(gpx_field, str) and gpx_field.attribute:
+                result.append(gpx_field)
+        elif isinstance(gpx_field, str):
+            tag = gpx_field.partition(':')[0]
+            if tag.startswith('/'):
+                depth -= 1
+                result.append(gpx_field)
+            elif depth > 0 or tag in tags:
+                depth += 1
+                result.append(gpx_field)
+            else:
+                missing = '/' + tag
+        elif type(gpx_field) not in (GPXField, GPXExtensionsField) or gpx_field.attribute \
+                or getattr(gpx_field, 'mandatory', False) or depth > 0 or gpx_field.tag in tags:
+            result.append(gpx_field)
+    return result
+
+
 def gpx_fields_from_xml(class_or_instance: Union[type[_ModelT], _ModelT],
-                        node: _XMLNode, version: str) -> _ModelT:
+                        node: _XMLNode, version: str, fields: Optional[List[Any]]=None) -> _ModelT:
     result = class_or_instance() if isinstance(class_or_instance, type) else class_or_instance
 
-    fields = result.gpx_10_fields
-    if version == '1.1':
-        fields = result.gpx_11_fields
+    if fields is None:
+        fields = result.gpx_11_fields if version == '1.1' else result.gpx_10_fields
 
     node_path: List[Optional[_XMLNode]] = [node]
 

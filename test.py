@@ -3783,5 +3783,25 @@ class GPXTests(mod_unittest.TestCase):
         self.assertAlmostEqual(waypoint_orig.longitude, waypoint.longitude)
         self.assertAlmostEqual(waypoint_orig.elevation, waypoint.elevation) # type: ignore
 
+    def test_points_with_different_tags_in_one_segment(self) -> None:
+        for version in ('1.0', '1.1'):
+            gpx = mod_gpxpy.parse(f'''<gpx version="{version}"><trk><trkseg>
+                <trkpt lat="1" lon="2"><ele>3</ele></trkpt>
+                <trkpt lat="1" lon="2"><name>a</name><sat>4</sat></trkpt>
+                <trkpt lat="1" lon="2"></trkpt>
+                <trkpt lat="1" lon="2"><ele>5</ele></trkpt>
+                <trkpt lat="1" lon="2"><link href="h"><text>t</text></link><name>b</name></trkpt>
+                </trkseg></trk></gpx>''')
+            points = gpx.tracks[0].segments[0].points
+            self.assertEqual([3, None, None, 5, None], [p.elevation for p in points])
+            self.assertEqual([None, 'a', None, None, 'b'], [p.name for p in points])
+            self.assertEqual([None, 4, None, None, None], [p.satellites for p in points])
+            link = ('h', 't') if version == '1.1' else (None, None)
+            self.assertEqual([(None, None)] * 4 + [link], [(p.link, p.link_text) for p in points])
+            # Every point needs its own list:
+            points[0].extensions.append(mod_etree.Element('x'))
+            self.assertEqual([1, 0, 0, 0, 0], [len(p.extensions) for p in points])
+
+
 if __name__ == '__main__':
     mod_unittest.main()
