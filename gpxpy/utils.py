@@ -29,7 +29,7 @@ def to_xml(tag: str, attributes: Any=None, content: Any=None, default: Any=None,
 
     if attributes:
         for attribute in attributes.keys():
-            result.append(make_str(f' {attribute}="{attributes[attribute]}"'))
+            result.append(make_str(f' {attribute}="{mod_saxutils.escape(make_str(attributes[attribute]), {chr(34): "&quot;"})}"'))
 
     if content is None:
         result.append('/>')

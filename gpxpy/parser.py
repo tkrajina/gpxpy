@@ -14,6 +14,7 @@
 
 import logging as mod_logging
 import re as mod_re
+import xml.sax.saxutils as mod_saxutils
 
 from typing import cast, AnyStr, IO
 
@@ -91,19 +92,21 @@ class GPXParser:
         for namespace in mod_re.findall(r'\sxmlns:?[^=]*="[^"]+"', self.xml):
             prefix, _, URI = namespace[6:].partition('=')
             prefix = prefix.lstrip(':')
+            URI = mod_saxutils.unescape(URI.strip('"'), {'&quot;': '"'})
             if prefix == '':
                 prefix = 'defaultns'  # alias default for easier handling
             else:
                 if prefix.startswith("ns"):
-                    mod_etree.register_namespace("noglobal_" + prefix, URI.strip('"'))
+                    mod_etree.register_namespace("noglobal_" + prefix, URI)
                 else:
-                    mod_etree.register_namespace(prefix, URI.strip('"'))
-            self.gpx.nsmap[prefix] = URI.strip('"')
+                    mod_etree.register_namespace(prefix, URI)
+            self.gpx.nsmap[prefix] = URI
 
         schema_loc = mod_re.search(r'\sxsi:schemaLocation="[^"]+"', self.xml)
         if schema_loc:
             _, _, value = schema_loc.group(0).partition('=')
-            self.gpx.schema_locations = value.strip('"').split()
+            value = mod_saxutils.unescape(value.strip('"'), {'&quot;': '"'})
+            self.gpx.schema_locations = value.split()
 
         # Remove default namespace to simplify processing later
         self.xml = mod_re.sub(r"""\sxmlns=(['"])[^'"]+\1""", '', self.xml, count=1)

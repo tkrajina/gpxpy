@@ -501,15 +501,15 @@ def gpx_fields_to_xml(instance: Any, tag: str, version: str, custom_attributes: 
     if tag:
         body.append(f'\n{indent}<{tag}')
         if tag == 'gpx':  # write nsmap in root node
-            body.append(f' xmlns="{nsmap["defaultns"]}"')
+            body.append(f' xmlns="{mod_saxutils.escape(mod_utils.make_str(nsmap["defaultns"]), {chr(34): "&quot;"})}"')
             namespaces = set(nsmap.keys())
             namespaces.remove('defaultns')
             for prefix in sorted(namespaces):
-                body.append(f' xmlns:{prefix}="{nsmap[prefix]}"')
+                body.append(f' xmlns:{prefix}="{mod_saxutils.escape(mod_utils.make_str(nsmap[prefix]), {chr(34): "&quot;"})}"')
         if custom_attributes:
             # Make sure to_xml() always return attributes in the same order:
             for key in sorted(custom_attributes.keys()):
-                body.append(f' {key}="{mod_utils.make_str(custom_attributes[key])}"')
+                body.append(f' {key}="{mod_saxutils.escape(mod_utils.make_str(custom_attributes[key]), {chr(34): "&quot;"})}"')
     suppressuntil = ''
     for gpx_field in fields:
         # strings indicate non-data container tags with subelements
