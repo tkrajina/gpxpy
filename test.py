@@ -2851,6 +2851,23 @@ class GPXTests(mod_unittest.TestCase):
         self.assertTrue('<link href="https://brouter.m11n.de/#map=14/48.3257/8.9601/osm-mapnik-german_style&amp;lonlats=8.94809,48.336472;8.968735,48.323235&amp;name=&quot;Hechingen&quot;">' in xml)
         self.assertEqual(mod_gpxpy.parse(xml).tracks[0].link, gpx.tracks[0].link)
 
+    def test_xml_schema_location_chars_encode(self) -> None:
+        gpx = mod_gpxpy.gpx.GPX()
+        gpx.schema_locations = [
+            'http://example.com/?a=1&b=2',
+            'http://example.com/"x".xsd',
+        ]
+
+        xml = gpx.to_xml()
+
+        self.assertTrue(
+            'xsi:schemaLocation="http://example.com/?a=1&amp;b=2 '
+            'http://example.com/&quot;x&quot;.xsd"' in xml)
+        # The output must be well-formed XML and round-trip:
+        mod_minidom.parseString(xml)
+        self.assertEqual(mod_gpxpy.parse(xml).schema_locations,
+                         gpx.schema_locations)
+
     def test_xml_chars_encode_decode_extensions(self) -> None:
         gpx = mod_gpxpy.gpx.GPX()
         ext = mod_etree.Element('test')
