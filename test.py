@@ -283,6 +283,19 @@ class GPXTests(mod_unittest.TestCase):
             point.time = None
         self.assertIsNone(segment.get_duration())
 
+    def test_track_center_with_empty_segments(self) -> None:
+        track = mod_gpx.GPXTrack()
+        self.assertIsNone(track.get_center())
+        track.segments.append(mod_gpx.GPXTrackSegment())
+        track.segments.append(mod_gpx.GPXTrackSegment())
+        self.assertIsNone(track.get_center())
+
+        # A real point at the origin must still have a center.
+        track.segments[1].points.append(mod_gpx.GPXTrackPoint(0, 0))
+        center = track.get_center()
+        assert center is not None
+        self.assertEqual((center.latitude, center.longitude), (0, 0))
+
     def test_get_duration(self) -> None:
         gpx = mod_gpx.GPX()
         gpx.tracks.append(mod_gpx.GPXTrack())

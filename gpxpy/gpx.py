@@ -1838,17 +1838,15 @@ class GPXTrack:
 
     def get_center(self) -> Optional[mod_geo.Location]:
         """
-        Get the center of the route.
+        Get the center of the track, or None if it contains no points.
 
         Returns
         -------
-        center: Location
+        center: Location or None
             latitude: latitude of center in degrees
             longitude: longitude of center in degrees
             elevation: not calculated here
         """
-        if not self.segments:
-            return None
         sum_lat: float = 0
         sum_lon: float = 0
         n = 0
@@ -1859,7 +1857,7 @@ class GPXTrack:
                 sum_lon += point.longitude
 
         if not n:
-            return mod_geo.Location(0, 0)
+            return None
 
         return mod_geo.Location(latitude=sum_lat / n, longitude=sum_lon / n)
 
